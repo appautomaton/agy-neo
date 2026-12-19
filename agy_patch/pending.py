@@ -34,6 +34,7 @@ from .caves import (
     FUNC_FLAG_CAVE,
     GAP_LEAF_ROOM,
     LIGHT_LEAF_ROOM,
+    _ctx_ui_data_base,
     _elapsed_base,
     _gap_leaf_base,
     _halloween_logo_slices,
@@ -368,8 +369,9 @@ def _elapsed_detours(
         raise RuntimeError(f"elapsedSuffix's detours take {len(code)}B, more than the {ELAPSED_CODE}B laid out")
     data_raw = matches + records + b"".join(unique_fmts)
     data_blob = data_raw.ljust((len(data_raw) + 3) & ~3, b"\0")
-    if data_off + len(data_blob) > paint_end:
-        raise RuntimeError(f"halloween.paint has {paint_end - data_off}B left; elapsedSuffix data needs {len(data_blob)}B")
+    paint_limit = _ctx_ui_data_base(funcs)
+    if data_off + len(data_blob) > paint_limit:
+        raise RuntimeError(f"halloween.paint has {paint_limit - data_off}B left; elapsedSuffix data needs {len(data_blob)}B")
     return {"width": width_va, "format": fmt_va, "code": code, "code_va": va, "data": data_blob, "data_off": data_off}
 
 

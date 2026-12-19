@@ -120,6 +120,21 @@ TARGET_SYMBOLS: dict[str, str] = {
     "workEfficientlyShouldInclude": "google3/third_party/jetski/cortex/mixins/mixins.(*WorkEfficientlySection).ShouldInclude",
     "workEfficientlyReminderHook": "google3/third_party/jetski/cortex/core/prehooks/prehooks.newWorkEfficientlyReminderHook.func1",
     "populatePlatformModels": "google3/third_party/jetski/cortex/cortex.(*CascadeManager).populatePlatformModels",
+    "defaultmodelsInit": "google3/third_party/jetski/models/defaults/defaultmodels.init",
+    "Gemini36Flash": "google3/third_party/jetski/models/defaults/defaultmodels.Gemini36Flash",
+    "Gemini37Flash": "google3/third_party/jetski/models/defaults/defaultmodels.Gemini37Flash",
+    "Gemini4Hydrogen": "google3/third_party/jetski/models/defaults/defaultmodels.Gemini4Hydrogen",
+    "GeminiModelInfo": "google3/third_party/jetski/models/defaults/defaultmodels.GeminiModelInfo",
+    "geminiCatalog": "google3/third_party/jetski/models/geminimodels/geminimodels.Catalog",
+    "geminiDetails": "google3/third_party/jetski/models/geminimodels/geminimodels.details",
+    "geminiWireMapInit": "google3/third_party/jetski/models/geminimodels/geminimodels.map.init.0",
+    "mapassignFaststr": "runtime.mapassign_faststr",
+    "selectorUpdate": "google3/third_party/jetski/cli/model/model.SelectorModel.Update",
+    "overrideNote": "google3/third_party/jetski/cli/model/model.overrideNote",
+    "contextUpdate": "google3/third_party/jetski/cli/model/model.ContextModel.Update",
+    "contextFooter": "google3/third_party/jetski/cli/model/model.ContextModel.footer",
+    "serverBackendContextWindow": "google3/third_party/jetski/cli/backend/backend.(*ServerBackend).ContextWindow",
+    "scrollPanelHandleScroll": "google3/third_party/jetski/cli/model/model.(*scrollPanel).handleScroll",
 }
 
 # Version-variant symbols:
@@ -154,6 +169,7 @@ OPTIONAL_SYMBOLS: dict[str, str] = {
     "activityPhaseTimerElapsed": "google3/third_party/jetski/cli/model/model.(*activityPhaseTimer).elapsed",
     "markStepRow": "google3/third_party/jetski/cli/model/model.renderStepRow",
     "markSwarmRow": "google3/third_party/jetski/cli/swarm/swarm.StatusRow",
+    "GeminiHelium": "google3/third_party/jetski/models/defaults/defaultmodels.GeminiHelium",
 }
 
 

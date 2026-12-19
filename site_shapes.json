@@ -11,6 +11,9 @@
  "ansi.(*CodeBlockElement).Render -> adaptive `github` Chroma theme on light terminals": [
   "c9ecc984c52e940d"
  ],
+ "backend.(*ServerBackend).ContextWindow -> honor live TUI context-window selection": [
+  "5255a4048401e14d"
+ ],
  "codeassistclient.(*CodeAssistClient).GenerateContentFromGateway -> preserve GenerateContentRequest.SessionId on gateway requests": [
   "e9e3926da1f8c28b"
  ],
@@ -35,6 +38,93 @@
  "cortex.(*CascadeManager).populatePlatformModels -> bypass \"enable-subagent-dropdown-models\" gate (unlock explicit subagent models)": [
   "a1aa95f664a050e6"
  ],
+ "defaultmodels.Gemini36Flash -> build Gemini Helium (Low..XHigh) ModelInfo": [
+  "f64170560c3ebc54"
+ ],
+ "defaultmodels.init -> register gemini-helium-high in ModelInfos": [
+  "2358cb7f3f54558c"
+ ],
+ "defaultmodels.init -> register gemini-helium-low in ModelInfos": [
+  "beb0feeeca19f72f"
+ ],
+ "defaultmodels.init -> register gemini-helium-medium in ModelInfos": [
+  "c64fe9782fe4bba1"
+ ],
+ "defaultmodels.init -> register gemini-helium-xhigh in ModelInfos": [
+  "886b4173831c26f7"
+ ],
+ "geminimodels.Catalog -> catalog key gemini-helium-high": [
+  "04ac40b630cf02b7"
+ ],
+ "geminimodels.Catalog -> catalog key gemini-helium-low": [
+  "158a40cd5e9b6ba9"
+ ],
+ "geminimodels.Catalog -> catalog key gemini-helium-medium": [
+  "3c57d2b21453bca8"
+ ],
+ "geminimodels.Catalog -> catalog key gemini-helium-xhigh": [
+  "158a40cd5e9b6ba9"
+ ],
+ "geminimodels.Catalog -> display label 'Gemini Helium (high)'": [
+  "c81f53426af59399"
+ ],
+ "geminimodels.Catalog -> display label 'Gemini Helium (low)'": [
+  "c81f53426af59399"
+ ],
+ "geminimodels.Catalog -> display label 'Gemini Helium (medium)'": [
+  "c81f53426af59399"
+ ],
+ "geminimodels.Catalog -> display label 'Gemini Helium (xhigh)'": [
+  "c81f53426af59399"
+ ],
+ "geminimodels.Catalog -> display len for Gemini Helium (high)": [
+  "a028bb4aea0a651d"
+ ],
+ "geminimodels.Catalog -> display len for Gemini Helium (low)": [
+  "ddca8d1532ff20c1"
+ ],
+ "geminimodels.Catalog -> display len for Gemini Helium (medium)": [
+  "16b64c41f893d882"
+ ],
+ "geminimodels.Catalog -> display len for Gemini Helium (xhigh)": [
+  "ddca8d1532ff20c1"
+ ],
+ "geminimodels.map.init.0 -> map key gemini-helium-high": [
+  "04ac40b630cf02b7"
+ ],
+ "geminimodels.map.init.0 -> map key gemini-helium-low": [
+  "158a40cd5e9b6ba9"
+ ],
+ "geminimodels.map.init.0 -> map key gemini-helium-medium": [
+  "3c57d2b21453bca8"
+ ],
+ "geminimodels.map.init.0 -> map key gemini-helium-xhigh": [
+  "158a40cd5e9b6ba9"
+ ],
+ "geminimodels.map.init.0 -> wire model 'gemini-helium' for gemini-helium-high": [
+  "c81f53426af59399"
+ ],
+ "geminimodels.map.init.0 -> wire model 'gemini-helium' for gemini-helium-low": [
+  "c81f53426af59399"
+ ],
+ "geminimodels.map.init.0 -> wire model 'gemini-helium' for gemini-helium-medium": [
+  "c81f53426af59399"
+ ],
+ "geminimodels.map.init.0 -> wire model 'gemini-helium' for gemini-helium-xhigh": [
+  "c81f53426af59399"
+ ],
+ "geminimodels.map.init.0 -> wire model len for gemini-helium-high": [
+  "00eb383124bf0477"
+ ],
+ "geminimodels.map.init.0 -> wire model len for gemini-helium-low": [
+  "00eb383124bf0477"
+ ],
+ "geminimodels.map.init.0 -> wire model len for gemini-helium-medium": [
+  "00eb383124bf0477"
+ ],
+ "geminimodels.map.init.0 -> wire model len for gemini-helium-xhigh": [
+  "00eb383124bf0477"
+ ],
  "halloween.init -> reserve __noptrbss uint64 (packed telemetry)": [
   "c9ecc984c52e940d"
  ],
@@ -47,6 +137,12 @@
  "halloween.init.1 -> return early so 'halloween' is never registered in logo.registry": [
   "1ba3faa43171395a"
  ],
+ "halloween.paint -> Gemini Helium display labels and slugs": [
+  "f4ca073faaa7d8ba"
+ ],
+ "halloween.paint -> TUI context-window selector labels and footer": [
+  "e8075b57faa89ff8"
+ ],
  "halloween.paint -> elapsedSuffix's effort tables and state formats": [
   "6a494d4b967bcd33",
   "7f0e122f831f0af2",
@@ -57,7 +153,12 @@
   "4e9616ff532eb62c"
  ],
  "halloween.renderLogoWith -> AutoCompactOverrideSpec leaf: return \"512K\" when env override is unset": [
-  "3c1bc4246a32eb77"
+  "3c1bc4246a32eb77",
+  "d6c52a80db44ff13",
+  "2c4334b870fb531d"
+ ],
+ "halloween.renderLogoWith -> TUI context-window selector zero-call leaves": [
+  "2895eb07691677f0"
  ],
  "halloween.renderLogoWith -> adaptive light/dark code-theme & markdown-cache leaves": [
   "1905d21c6db92f8e"
@@ -176,11 +277,26 @@
  "model.(*ConversationModel).stickyPromptItem -> 1-line sticky header threshold": [
   "c2b3a795669471d6"
  ],
+ "model.ContextModel.Update -> Tab/Left/Right cycles context window live": [
+  "a2286b289d067e07"
+ ],
+ "model.ContextModel.footer -> advertise Tab/Left/Right window shortcut": [
+  "d570b8ba0f46e2b8"
+ ],
+ "model.SelectorModel.Update -> Shift+Tab cycles context window backward": [
+  "3ee418d245915b9f"
+ ],
+ "model.SelectorModel.Update -> Tab cycles context window (256K/375K/512K/700K)": [
+  "9862cd163c7acd38"
+ ],
  "model.compactingLabel -> elapsedSuffix(m, pad): ` (8s ⋅ thinking)`, faint, of the time since the start": [
   "2a39830d19abab52"
  ],
  "model.fitPendingLabel -> `…` after the text, not `...`": [
   "00301e07eb8dfd89"
+ ],
+ "model.overrideNote -> render segmented 256K/375K/512K/700K selector row": [
+  "e0aa4e47fe8415cd"
  ],
  "model.renderStepRow @+0x194 -> `⋆`": [
   "00301e07eb8dfd89"
@@ -359,7 +475,8 @@
  ],
  "render.renderUserPrompt -> full-width background bar (s.props=0x2800, s.width=termWidth)": [
   "a458fb277cca6c40",
-  "41800ec80e30f017"
+  "41800ec80e30f017",
+  "9ff5c18c78102701"
  ],
  "render.renderUserPrompt -> omit `───` horizontal rule above user prompt": [
   "d1472ffc11ccfbcb",
@@ -484,6 +601,9 @@
  "render.toolMarker @+0x12c -> `⋆`": [
   "00301e07eb8dfd89"
  ],
+ "render.toolMarker @+0x130 -> `⋆`": [
+  "00301e07eb8dfd89"
+ ],
  "render.toolMarker @+0x1b0 -> `⋆`": [
   "00301e07eb8dfd89"
  ],
@@ -497,6 +617,9 @@
   "00301e07eb8dfd89"
  ],
  "render.toolMarker @+0x1c4 -> `⋆`": [
+  "00301e07eb8dfd89"
+ ],
+ "render.toolMarker @+0x1c8 -> `⋆`": [
   "00301e07eb8dfd89"
  ],
  "render.toolMarker @+0x21c -> `⋆`": [
@@ -517,6 +640,9 @@
  "render.toolMarker @+0x23c -> `⋆`": [
   "00301e07eb8dfd89"
  ],
+ "render.toolMarker @+0x240 -> `⋆`": [
+  "00301e07eb8dfd89"
+ ],
  "render.toolMarker @+0x288 -> `⋆`": [
   "00301e07eb8dfd89"
  ],
@@ -535,6 +661,9 @@
  "render.toolMarker @+0x2ac -> `⋆`": [
   "00301e07eb8dfd89"
  ],
+ "render.toolMarker @+0x2b0 -> `⋆`": [
+  "00301e07eb8dfd89"
+ ],
  "render.toolMarker @+0x30c -> `⋆`": [
   "00301e07eb8dfd89"
  ],
@@ -545,6 +674,9 @@
   "00301e07eb8dfd89"
  ],
  "render.toolMarker @+0x31c -> `⋆`": [
+  "00301e07eb8dfd89"
+ ],
+ "render.toolMarker @+0x320 -> `⋆`": [
   "00301e07eb8dfd89"
  ],
  "render.workflowAgentRow @+0x150 -> `⊹`": [

@@ -828,7 +828,8 @@ def _resolve_palette_and_typography_sites(
         )
     else:
         # v1.5.32+: upstream extracted `render.userPromptSeparator(termWidth, styles)` so the
-        # 72B call block (whole-Styles copy + bl + rule.ptr/len stores) sits right before the
+        # call block (whole-Styles copy + bl + rule.ptr/len stores, 72B on v1.5.32-v1.6.0 or 80B
+        # when `sizeof(Styles) % 64` adds tail copy instructions) sits right before the
         # `termWidth <= 2` test, and `styles` sits past 0x11000 (needs 2-insn sp add).
         if "userPromptSeparator" not in funcs:
             raise RuntimeError("Site 24 (renderUserPrompt): missing render.userPromptSeparator symbol")
@@ -842,9 +843,6 @@ def _resolve_palette_and_typography_sites(
         if len(cmp_hits) != 1 or cmp_hits[0][1] is None:
             raise RuntimeError(f"Site 24 (renderUserPrompt): expected 1 `termWidth <= 2` check, found {len(cmp_hits)}")
         s24_end, fast_exit = cmp_hits[0]
-        s24_off = s24_end - 72
-        s24_va = VM_BASE + s24_off
-        s24_orig = bytes(data[s24_off : s24_off + 72])
 
         # Recover slice & rule spill slots from the untouched `termWidth <= 2` fast exit so
         # both stock and already-patched binaries resolve identically.
@@ -877,30 +875,49 @@ def _resolve_palette_and_typography_sites(
             0xF8000000 | (((-ptr_delta) & 0x1FF) << 12) | (4 << 5) | 31,  # stur xzr, [x4, #-ptr_delta]
             0xF8000000 | (((-len_delta) & 0x1FF) << 12) | (4 << 5) | 31,  # stur xzr, [x4, #-len_delta]
         )
-        s24_patched = (
-            encode_adrp(s24_va, bg_byte_va, 4)
-            + ldrb_w5_x4
-            + bytes.fromhex("bf000071a61d8052c500851a")
-            + strb_w5_x4
-            + _encode_sp_add(8, 4, rup_styles_off)
-            + bytes.fromhex("050085d2850000f9823c00f9")
-            + zero_rule_slots
-            + encode_b(s24_va + 52, s24_va + 72)
-            + s24_literals
-        )
-        if s24_orig != s24_patched:
-            copy_styles = _copy_styles_insn(data, funcs["resolveStyles"])
-            if not (
-                word(s24_off) == 0x910023E1  # add x1, sp, #8
-                and _decode_sp_add(data, s24_off + 4) == (8, 3, rup_styles_off)
-                and word(s24_off + 12) == copy_styles
-                and word(s24_off + 48) == 0xAA0203E0  # mov x0, x2 (proves x2 is live termWidth)
-                and branch_target(word(s24_off + 52), s24_off + 52) == funcs["userPromptSeparator"][0]
-                and _decode_sp_mem(s24_off + 56, store=True) == (8, 0, rup_rule_ptr_slot)
-                and _decode_sp_mem(s24_off + 64, store=True) == (8, 1, rup_rule_len_slot)
+
+        def _build_s24_patched(start_va: int, block_len: int) -> bytes:
+            return (
+                encode_adrp(start_va, bg_byte_va, 4)
+                + ldrb_w5_x4
+                + bytes.fromhex("bf000071a61d8052c500851a")
+                + strb_w5_x4
+                + _encode_sp_add(8, 4, rup_styles_off)
+                + bytes.fromhex("050085d2850000f9823c00f9")
+                + zero_rule_slots
+                + encode_b(start_va + 52, start_va + block_len)
+                + s24_literals
+                + NOP * ((block_len - 72) // 4)
+            )
+
+        copy_styles = _copy_styles_insn(data, funcs["resolveStyles"])
+        s24_found: tuple[int, int, bytes, bool] | None = None
+        for block_len in range(72, 100, 4):
+            cand = s24_end - block_len
+            if cand < rup_start:
+                break
+            cand_patched = _build_s24_patched(VM_BASE + cand, block_len)
+            if bytes(data[cand:s24_end]) == cand_patched:
+                s24_found = (cand, block_len, cand_patched, True)
+                break
+            if (
+                word(cand) == 0x910023E1  # add x1, sp, #8
+                and _decode_sp_add(data, cand + 4) == (8, 3, rup_styles_off)
+                and word(cand + 12) == copy_styles
+                and word(s24_end - 24) == 0xAA0203E0  # mov x0, x2 (proves x2 is live termWidth)
+                and branch_target(word(s24_end - 20), s24_end - 20) == funcs["userPromptSeparator"][0]
+                and _decode_sp_mem(s24_end - 16, store=True) == (8, 0, rup_rule_ptr_slot)
+                and _decode_sp_mem(s24_end - 8, store=True) == (8, 1, rup_rule_len_slot)
             ):
-                raise RuntimeError("Site 24 (renderUserPrompt): unexpected userPromptSeparator call block")
-            assert_unreachable(data, rup_bounds, (s24_off + 4, s24_off + 72), "Site 24 (renderUserPrompt rule block)")
+                s24_found = (cand, block_len, cand_patched, False)
+                break
+        if s24_found is None:
+            raise RuntimeError("Site 24 (renderUserPrompt): unexpected userPromptSeparator call block")
+        s24_off, s24_len, s24_patched, s24_is_patched = s24_found
+        s24_va = VM_BASE + s24_off
+        s24_orig = bytes(data[s24_off:s24_end])
+        if not s24_is_patched:
+            assert_unreachable(data, rup_bounds, (s24_off + 4, s24_end), "Site 24 (renderUserPrompt rule block)")
 
     if s24_orig == s24_patched:
         s24_orig = None

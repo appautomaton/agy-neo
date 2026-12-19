@@ -16,12 +16,15 @@ from .asm import (
     assert_unreachable,
     branch_target,
     encode_adr,
+    encode_adrp_add,
     encode_b,
+    encode_b_cond,
     find_unique_anchor,
 )
-from .caves import AUTO_COMPACT_LEAF_ROOM, _auto_compact_leaf_base
+from .caves import AUTO_COMPACT_LEAF_ROOM, _auto_compact_leaf_base, _ctx_state_vas
 
 DEFAULT_AUTO_COMPACT_SPEC = b"512K"
+CONTEXT_WINDOW_PRESETS: tuple[bytes, ...] = (b"256K", b"375K", b"512K", b"700K")
 
 
 def _checkpoint_override_sites(
@@ -163,7 +166,8 @@ def _resolve_context_window_sites(
     s7d_off = s7d_hits[0]
     s7d_va = VM_BASE + s7d_off
 
-    # 7e. store.AutoCompactOverrideSpec -> default to "512K" when AGY_CLI_AUTO_COMPACT_OVERRIDE is unset
+    # 7e. store.AutoCompactOverrideSpec -> honor live TUI preset choice (256K/375K/512K/700K),
+    #     seed initial preset from AGY_CLI_AUTO_COMPACT_OVERRIDE, and default to "512K" when unset.
     ac_bounds = funcs["autoCompactOverrideSpec"]
     trim_calls = _calls_to(data, ac_bounds, funcs["stringsTrimSpace"][0])
     getenv_calls = _calls_to(data, ac_bounds, funcs["osGetenv"][0])
@@ -171,15 +175,80 @@ def _resolve_context_window_sites(
         raise RuntimeError(
             f"AutoCompactOverrideSpec: expected adjacent os.Getenv + strings.TrimSpace calls, found {len(getenv_calls)}/{len(trim_calls)}"
         )
+    env_seed_va, _ = _ctx_state_vas(data, funcs)
     leaf_off = _auto_compact_leaf_base(funcs)
     leaf_va = VM_BASE + leaf_off
-    leaf_bytes = (
-        struct.pack("<I", 0xB5000061)  # cbnz x1, +0x0c (ret)
-        + encode_adr(leaf_va + 4, leaf_va + 16, 0)  # adr x0, +0x0c ("512K")
-        + struct.pack("<I", 0xD2800001 | (len(DEFAULT_AUTO_COMPACT_SPEC) << 5))  # mov x1, #4
-        + struct.pack("<I", 0xD65F03C0)  # ret
-        + DEFAULT_AUTO_COMPACT_SPEC
+    pack = lambda *ws: struct.pack(f"<{len(ws)}I", *ws)
+    cbz_w = lambda rt, pc, dst: 0x34000000 | ((((dst - pc) // 4) & 0x7FFFF) << 5) | rt
+    cbnz_x = lambda rt, pc, dst: 0xB5000000 | ((((dst - pc) // 4) & 0x7FFFF) << 5) | rt
+
+    # 35 instructions (140B) + 16B preset table ("256K375K512K700K") = 156B <= AUTO_COMPACT_LEAF_ROOM (176B).
+    presets_va = leaf_va + 140
+    check_env_va = leaf_va + 44
+    non_empty_va = leaf_va + 68
+    loop_body_va = leaf_va + 96
+    matched_va = leaf_va + 128
+    store_seed_va = leaf_va + 132
+    code = bytearray()
+    code += encode_adrp_add(leaf_va + len(code), env_seed_va, 2)            # +0x00: x2 = &env_seed ([x2,#1] = ctx_choice)
+    code += pack(
+        0x39400443,                                                         # +0x08: ldrb w3, [x2, #1]
+        cbz_w(3, leaf_va + len(code) + 4, check_env_va),                    # +0x0c: cbz w3, check_env
+        0x51000463,                                                         # +0x10: sub w3, w3, #1
+        0x71000C7F,                                                         # +0x14: cmp w3, #3
     )
+    code += encode_b_cond(leaf_va + len(code), check_env_va, 0x8)           # +0x18: b.hi check_env
+    code += encode_adr(leaf_va + len(code), presets_va, 0)                  # +0x1c: adr x0, presets_va
+    code += pack(
+        0x8B030800,                                                         # +0x20: add x0, x0, x3, lsl #2
+        0xD2800081,                                                         # +0x24: mov x1, #4
+        0xD65F03C0,                                                         # +0x28: ret
+    )
+    assert leaf_va + len(code) == check_env_va
+    code += pack(
+        cbnz_x(1, leaf_va + len(code), non_empty_va),                       # +0x2c: cbnz x1, non_empty
+        0x52800063,                                                         # +0x30: mov w3, #3 (512K seed)
+        0x39000043,                                                         # +0x34: strb w3, [x2]
+    )
+    code += encode_adr(leaf_va + len(code), presets_va + 8, 0)              # +0x38: adr x0, "512K"
+    code += pack(
+        0xD2800081,                                                         # +0x3c: mov x1, #4
+        0xD65F03C0,                                                         # +0x40: ret
+    )
+    assert leaf_va + len(code) == non_empty_va
+    code += pack(
+        0x52800003,                                                         # +0x44: mov w3, #0
+        0xF100103F,                                                         # +0x48: cmp x1, #4
+    )
+    code += encode_b_cond(leaf_va + len(code), store_seed_va, 0x1)          # +0x4c: b.ne store_seed
+    code += pack(
+        0xB9400004,                                                         # +0x50: ldr w4, [x0]
+        0x32030084,                                                         # +0x54: orr w4, w4, #0x20000000
+    )
+    code += encode_adr(leaf_va + len(code), presets_va, 5)                  # +0x58: adr x5, presets_va
+    code += pack(0x52800026)                                                # +0x5c: mov w6, #1
+    assert leaf_va + len(code) == loop_body_va
+    code += pack(
+        0xB84044A7,                                                         # +0x60: ldr w7, [x5], #4
+        0x320300E7,                                                         # +0x64: orr w7, w7, #0x20000000
+        0x6B07009F,                                                         # +0x68: cmp w4, w7
+    )
+    code += encode_b_cond(leaf_va + len(code), matched_va, 0x0)             # +0x6c: b.eq matched
+    code += pack(
+        0x110004C6,                                                         # +0x70: add w6, w6, #1
+        0x710010DF,                                                         # +0x74: cmp w6, #4
+    )
+    code += encode_b_cond(leaf_va + len(code), loop_body_va, 0x9)           # +0x78: b.ls loop_body
+    code += encode_b(leaf_va + len(code), store_seed_va)                    # +0x7c: b store_seed
+    assert leaf_va + len(code) == matched_va
+    code += pack(0x2A0603E3)                                                # +0x80: mov w3, w6
+    assert leaf_va + len(code) == store_seed_va
+    code += pack(
+        0x39000043,                                                         # +0x84: strb w3, [x2]
+        0xD65F03C0,                                                         # +0x88: ret
+    )
+    assert leaf_va + len(code) == presets_va
+    leaf_bytes = bytes(code) + b"".join(CONTEXT_WINDOW_PRESETS)
     if len(leaf_bytes) > AUTO_COMPACT_LEAF_ROOM:
         raise RuntimeError(f"AutoCompactOverrideSpec leaf ({len(leaf_bytes)}B) exceeds {AUTO_COMPACT_LEAF_ROOM}B")
     ret_hits = [

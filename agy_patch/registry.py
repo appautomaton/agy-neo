@@ -14,6 +14,8 @@ from .cortex import (
     _resolve_subagent_model_sites,
     _resolve_work_efficiently_sites,
 )
+from .ctx_ui import _resolve_context_window_ui_sites
+from .helium import _resolve_helium_gateway_sites
 from .keepalive import _resolve_keepalive_sites
 from .pending import (
     _resolve_elapsed_sites,
@@ -54,6 +56,7 @@ GROUP_SPECS: tuple[GroupSpec, ...] = (
             "getMaxTokensForStep",
             "stepToMessage",
             "autoCompactOverrideSpec",
+            "halloweenInit",
             "halloweenRenderLogoWith",
             "osGetenv",
             "stringsTrimSpace",
@@ -61,6 +64,42 @@ GROUP_SPECS: tuple[GroupSpec, ...] = (
         any_of=(),
         needs=None,
         resolve=lambda data, funcs, out, ver, strict: _resolve_context_window_sites(data, funcs),
+    ),
+    GroupSpec(
+        name="context-window-ui",
+        required=(
+            "halloweenInit",
+            "halloweenPaint",
+            "halloweenRenderLogoWith",
+            "autoCompactOverrideSpec",
+            "selectorUpdate",
+            "overrideNote",
+            "contextUpdate",
+            "contextFooter",
+            "scrollPanelHandleScroll",
+            "serverBackendContextWindow",
+        ),
+        any_of=(),
+        needs=None,
+        resolve=lambda data, funcs, out, ver, strict: _resolve_context_window_ui_sites(data, funcs),
+    ),
+    GroupSpec(
+        name="helium-gateway",
+        required=(
+            "halloweenPaint",
+            "defaultmodelsInit",
+            "Gemini36Flash",
+            "Gemini37Flash",
+            "Gemini4Hydrogen",
+            "GeminiModelInfo",
+            "geminiCatalog",
+            "geminiDetails",
+            "geminiWireMapInit",
+            "mapassignFaststr",
+        ),
+        any_of=(),
+        needs=None,
+        resolve=lambda data, funcs, out, ver, strict: _resolve_helium_gateway_sites(data, funcs),
     ),
     GroupSpec(
         name="auto-update",
@@ -296,6 +335,8 @@ def resolve_patch_sites(data: bytes | bytearray, version: str, strict: bool = Fa
     cot_step_sites, cot_strip_site = out["cot-rendering"]
     return (
         *out["context-window"],
+        *out["context-window-ui"],
+        *out["helium-gateway"],
         *out["auto-update"],
         *out["auto-resume"],
         *cot_step_sites,
