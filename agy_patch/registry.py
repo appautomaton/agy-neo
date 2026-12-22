@@ -45,6 +45,7 @@ class GroupSpec(NamedTuple):
     any_of: tuple[tuple[str | tuple[str, ...], ...], ...]
     needs: str | None
     resolve: Callable[[bytes | bytearray, dict[str, tuple[int, int]], dict[str, object], str, bool], object]
+    retirable: bool = False
 
 
 GROUP_SPECS: tuple[GroupSpec, ...] = (
@@ -100,11 +101,12 @@ GROUP_SPECS: tuple[GroupSpec, ...] = (
         any_of=(),
         needs=None,
         resolve=lambda data, funcs, out, ver, strict: _resolve_helium_gateway_sites(data, funcs),
+        retirable=True,
     ),
     GroupSpec(
         name="auto-update",
-        required=("triggerUpdateShared", "osGetenv"),
-        any_of=(),
+        required=("triggerUpdateShared",),
+        any_of=(("envIsOnOrDefault", "osGetenv"),),
         needs=None,
         resolve=lambda data, funcs, out, ver, strict: _resolve_auto_update_sites(data, funcs),
     ),
@@ -149,8 +151,8 @@ GROUP_SPECS: tuple[GroupSpec, ...] = (
     ),
     GroupSpec(
         name="work-efficiently",
-        required=("workEfficientlyShouldInclude", "workEfficientlyReminderHook"),
-        any_of=(),
+        required=("workEfficientlyShouldInclude",),
+        any_of=(("workEfficientlyReminderHook", ("prehooksInit", "prehooksDeprecatedEmptyHook")),),
         needs=None,
         resolve=lambda data, funcs, out, ver, strict: _resolve_work_efficiently_sites(data, funcs),
     ),

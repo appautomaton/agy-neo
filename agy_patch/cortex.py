@@ -314,20 +314,34 @@ def _resolve_auto_update_sites(
 
     `main.handleUpdateCommand` (`agy update`) calls `updater.runUpdateShared` directly; background
     auto-updates enter `updater.triggerUpdateShared` with `force=false` (w0=0), where upstream checks
-    `os.Getenv("AGY_CLI_DISABLE_AUTO_UPDATE") == "true"` and jumps to its disabled exit. Branching
-    unconditionally to that disabled exit at the `!force` entry prevents background updates from
-    silently overwriting the patched binary without requiring any shell env var.
+    `env.IsOnOrDefault("AGY_CLI_DISABLE_AUTO_UPDATE", false)` (v1.6.2+) or
+    `os.Getenv("AGY_CLI_DISABLE_AUTO_UPDATE") == "true"` (<= v1.6.1) and jumps to its disabled exit.
+    Branching unconditionally to that disabled exit at the `!force` entry prevents background updates
+    from silently overwriting the patched binary without requiring any shell env var.
     """
     word = lambda o: struct.unpack_from("<I", data, o)[0]
     tu_start, tu_end = funcs["triggerUpdateShared"]
-    calls = _calls_to(data, (tu_start, tu_end), funcs["osGetenv"][0])
-    if len(calls) != 1:
-        raise RuntimeError(f"updater.triggerUpdateShared: expected 1 os.Getenv call, found {len(calls)}")
-    ge_call = calls[0]
-    patch_off = ge_call - 12
     env_name = b"AGY_CLI_DISABLE_AUTO_UPDATE"
-    if word(ge_call - 4) != (0xD2800001 | (len(env_name) << 5)):  # mov x1, #27
-        raise RuntimeError("updater.triggerUpdateShared: expected `mov x1, #27` before os.Getenv")
+    mov_len = 0xD2800001 | (len(env_name) << 5)  # mov x1, #27
+
+    env_calls = _calls_to(data, (tu_start, tu_end), funcs["envIsOnOrDefault"][0]) if "envIsOnOrDefault" in funcs else []
+    if len(env_calls) == 1:
+        ge_call = env_calls[0]
+        patch_off = ge_call - 16
+        if word(ge_call - 8) != mov_len or word(ge_call - 4) != 0xAA1F03E2:  # mov x1, #27; mov x2, xzr
+            raise RuntimeError("updater.triggerUpdateShared: expected `mov x1, #27; mov x2, xzr` before env.IsOnOrDefault")
+    elif not env_calls and "osGetenv" in funcs:
+        calls = _calls_to(data, (tu_start, tu_end), funcs["osGetenv"][0])
+        if len(calls) != 1:
+            raise RuntimeError(f"updater.triggerUpdateShared: expected 1 os.Getenv call, found {len(calls)}")
+        ge_call = calls[0]
+        patch_off = ge_call - 12
+        if word(ge_call - 4) != mov_len:  # mov x1, #27
+            raise RuntimeError("updater.triggerUpdateShared: expected `mov x1, #27` before os.Getenv")
+    else:
+        raise RuntimeError(
+            f"updater.triggerUpdateShared: expected 1 env.IsOnOrDefault or os.Getenv call, found {len(env_calls)} env.IsOnOrDefault"
+        )
     if (word(patch_off - 12) & 0xFFF8001F) != 0x36000000 or branch_target(word(patch_off - 12), patch_off - 12) != patch_off:
         raise RuntimeError("updater.triggerUpdateShared: expected `tbz w0, #0, env_check` before AGY_CLI_DISABLE_AUTO_UPDATE")
     exits = [
@@ -338,13 +352,13 @@ def _resolve_auto_update_sites(
         and ge_call + 0x40 < t < tu_end
     ]
     if len(exits) != 1:
-        raise RuntimeError(f"updater.triggerUpdateShared: expected 1 disabled-exit tbnz after os.Getenv, found {len(exits)}")
+        raise RuntimeError(f"updater.triggerUpdateShared: expected 1 disabled-exit tbnz after env check, found {len(exits)}")
     disabled_exit = exits[0]
     patched = encode_b(VM_BASE + patch_off, VM_BASE + disabled_exit)
     if bytes(data[patch_off : patch_off + 4]) != patched:
         va = _adrp_add_at(data, patch_off, 0)
         if va is None or bytes(data[va - VM_BASE : va - VM_BASE + len(env_name)]) != env_name:
-            raise RuntimeError("updater.triggerUpdateShared: os.Getenv argument is no longer AGY_CLI_DISABLE_AUTO_UPDATE")
+            raise RuntimeError("updater.triggerUpdateShared: env check argument is no longer AGY_CLI_DISABLE_AUTO_UPDATE")
     return (
         PatchSite(
             domain="auto-update",
@@ -462,6 +476,49 @@ def _resolve_work_efficiently_sites(
             f"WorkEfficientlySection.ShouldInclude unexpected entry bytes: {si_head.hex()}"
         )
 
+    si_site = PatchSite(
+        domain="work-efficiently",
+        name="mixins.(*WorkEfficientlySection).ShouldInclude -> false (omit <work_efficiently> in all auth modes)",
+        va=VM_BASE + si_start,
+        offset=si_start,
+        original=si_stock,
+        patched=si_patched,
+    )
+
+    if "workEfficientlyReminderHook" not in funcs:
+        # v1.6.2+ deprecated `work_efficiently_reminder` and wired it to `prehooks.deprecatedEmptyHook.func1`.
+        # Verify both the registration target and the empty `(nil, nil)` return so a future rename fails loudly.
+        init_bounds = funcs["prehooksInit"]
+        dep_bounds = funcs["prehooksDeprecatedEmptyHook"]
+        hook_name = b"work_efficiently_reminder"
+        dep_va = VM_BASE + dep_bounds[0]
+        bound = [
+            o
+            for o in range(init_bounds[0], init_bounds[1] - 28, 4)
+            if _adrp_add_at(data, o, 3) == dep_va
+            and (nva := _adrp_add_at(data, o + 8, 4)) is not None
+            and 0 <= nva - VM_BASE <= len(data) - len(hook_name)
+            and bytes(data[nva - VM_BASE : nva - VM_BASE + len(hook_name)]) == hook_name
+            and word(o + 16) == 0xA9001003  # stp x3, x4, [x0]
+            and word(o + 20) == (0xD2800003 | (len(hook_name) << 5))  # mov x3, #25
+            and word(o + 24) == 0xF9000803  # str x3, [x0, #0x10]
+        ]
+        nil_ret = bytes.fromhex("e0031faae1031faae2031faa")  # mov x0,xzr; mov x1,xzr; mov x2,xzr
+        dep_rets = [o for o in range(dep_bounds[0], dep_bounds[1], 4) if word(o) == 0xD65F03C0]
+        dep_ret_ok = bool(dep_rets) and all(
+            o >= dep_bounds[0] + 20
+            and bytes(data[o - 20 : o - 8]) == nil_ret
+            and word(o - 8) == 0xF85F83FD  # ldur x29, [sp, #-8]
+            and (word(o - 4) & 0xFFE00FFF) == 0xF84007FE  # ldr x30, [sp], #frame
+            for o in dep_rets
+        )
+        if len(bound) != 1 or not dep_ret_ok:
+            raise RuntimeError(
+                f"work-efficiently: workEfficientlyReminderHook missing and deprecatedEmptyHook verification failed "
+                f"(bound={len(bound)}, ret_ok={dep_ret_ok})"
+            )
+        return (si_site,)
+
     hk_start, hk_end = funcs["workEfficientlyReminderHook"]
     if hk_end - hk_start < 16:
         raise RuntimeError("newWorkEfficientlyReminderHook.func1 is smaller than 16 bytes")
@@ -478,14 +535,7 @@ def _resolve_work_efficiently_sites(
             )
 
     return (
-        PatchSite(
-            domain="work-efficiently",
-            name="mixins.(*WorkEfficientlySection).ShouldInclude -> false (omit <work_efficiently> in all auth modes)",
-            va=VM_BASE + si_start,
-            offset=si_start,
-            original=si_stock,
-            patched=si_patched,
-        ),
+        si_site,
         PatchSite(
             domain="work-efficiently",
             name="prehooks.newWorkEfficientlyReminderHook.func1 -> return (nil, nil) at entry (suppress single-tool reminders)",

@@ -272,7 +272,7 @@ class ShellTests(unittest.TestCase):
                                            ("1.5.31", 512000, "30%"), ("1.5.32", 512000, "30%"),
                                            ("1.6.0", 512000, "30%"), ("1.6.1", 256000, "60%"),
                                            ("1.6.1", 375000, "41%"), ("1.6.1", 700000, "22%"),
-                                           ("1.6.1", 838860, "18%")):
+                                           ("1.6.1", 838860, "18%"), ("1.6.2", 512000, "30%")):
             payload = {"version": version, "context_window": {
                 "total_input_tokens": 12800, "context_window_size": 1048576,
                 "used_percentage": 12800 * 100 / ceiling,
@@ -283,7 +283,7 @@ class ShellTests(unittest.TestCase):
             self.assertIn(expected, re.sub(r"\x1b\[[0-9;]*m", "", out))
 
         helium_payload = {
-            "version": "1.6.1",
+            "version": "1.6.2",
             "model": {"id": "gemini-helium-xhigh", "display_name": "Gemini Helium (XHigh)"},
             "context_window": {
                 "total_input_tokens": 12800,

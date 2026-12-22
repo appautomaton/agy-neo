@@ -60,6 +60,8 @@ WIRE_MODELS = [
     *(f"gemini-4-hydrogen-{e}" for e in ("low", "medium", "high", "xhigh")),
     *(f"gemini-helium-{e}" for e in ("low", "medium", "high", "xhigh")),
 ]
+# Models resolved via `defaultmodels` + `AGY_LLM_GATEWAY_MODELS` rather than `geminimodels.Catalog`.
+GATEWAY_WIRE_MODELS = frozenset(f"gemini-helium-{e}" for e in ("low", "medium", "high", "xhigh"))
 COLS, ROWS = 110, 60  # tall enough that no probed screen scrolls its first rows away
 THOUGHTS = (
     "**Weighing the greeting**\n\nThe user said hello, so a short reply fits.",
@@ -101,7 +103,9 @@ def run_wire(binary: Path, models: list[str], max_workers: int = 6) -> dict[str,
         work.mkdir()
         try:
             path, body = capture_prompt.run_scenario_with_path(
-                binary, work, ["--model", model], "say hi", state_subdir=_state_subdir(state),
+                binary, work, ["--model", model], "say hi",
+                state_subdir=_state_subdir(state),
+                gateway_model=model if model in GATEWAY_WIRE_MODELS else None,
             )
         except RuntimeError as exc:
             reason = next((line for line in str(exc).splitlines() if line.startswith("error:")), str(exc).splitlines()[-1])

@@ -91,11 +91,12 @@ def _diagnose(stock: Path | None, verbose: bool) -> int:
             blocked = spec.needs and isinstance(groups[spec.needs], Exception)
             problems.append(f"{'Blocked' if blocked else 'Failed'} {where}  {result}")
             continue
-        if not result:
+        if not result and not spec.retirable:
             review.append(f"No sites resolved for {where}")
         sites.extend(result)
         if verbose:
-            print(f"  {len(result):3}      {where}")
+            suffix = "  (retired)" if not result and spec.retirable else ""
+            print(f"  {len(result):3}      {where}{suffix}")
         for site in result:
             if ops.site_state(data, site) != "unpatched":
                 problems.append(f"Unexpected stock bytes in {spec.name}: {site.name}")

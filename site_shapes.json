@@ -370,7 +370,8 @@
  ],
  "render.(*markdownCache).render -> verify light/dark polarity before caching markdown": [
   "6e97149b0446a430",
-  "cfa0af6c45ced986"
+  "cfa0af6c45ced986",
+  "3141ac0b795aa33a"
  ],
  "render.HighlightCode -> adaptive `light` (`github`) code preview on light terminals": [
   "c9ecc984c52e940d"
@@ -456,7 +457,8 @@
  ],
  "render.newMarkdownInputs -> include light/dark polarity in markdownCache key": [
   "4dce6c49e80c62cc",
-  "0247325e45820b1d"
+  "0247325e45820b1d",
+  "324a1030c2631697"
  ],
  "render.renderCommandOutput -> `⎿` elbow in the reply's faint style, not the user bar's": [
   "1dc6ae0587d35053"

@@ -118,7 +118,6 @@ TARGET_SYMBOLS: dict[str, str] = {
     "newMarkdownInputs": "google3/third_party/jetski/cli/render/render.newMarkdownInputs",
     "markdownCacheRender": "google3/third_party/jetski/cli/render/render.(*markdownCache).render",
     "workEfficientlyShouldInclude": "google3/third_party/jetski/cortex/mixins/mixins.(*WorkEfficientlySection).ShouldInclude",
-    "workEfficientlyReminderHook": "google3/third_party/jetski/cortex/core/prehooks/prehooks.newWorkEfficientlyReminderHook.func1",
     "populatePlatformModels": "google3/third_party/jetski/cortex/cortex.(*CascadeManager).populatePlatformModels",
     "defaultmodelsInit": "google3/third_party/jetski/models/defaults/defaultmodels.init",
     "Gemini36Flash": "google3/third_party/jetski/models/defaults/defaultmodels.Gemini36Flash",
@@ -145,7 +144,12 @@ TARGET_SYMBOLS: dict[str, str] = {
 # - v1.5.28 unexported subagentModelsFromAvailableModels and split keepAlive helpers
 # - v1.5.30 moved the checkpoint experiment merge into a shared helper
 # - v1.5.32 extracted userPromptSeparator out of renderUserPrompt
+# - v1.6.2 switched triggerUpdateShared to env.IsOnOrDefault and deprecated work_efficiently_reminder
 OPTIONAL_SYMBOLS: dict[str, str] = {
+    "envIsOnOrDefault": "google3/third_party/jetski/cli/env/env.IsOnOrDefault",
+    "workEfficientlyReminderHook": "google3/third_party/jetski/cortex/core/prehooks/prehooks.newWorkEfficientlyReminderHook.func1",
+    "prehooksInit": "google3/third_party/jetski/cortex/core/prehooks/prehooks.init",
+    "prehooksDeprecatedEmptyHook": "google3/third_party/jetski/cortex/core/prehooks/prehooks.deprecatedEmptyHook.func1",
     "userPromptSeparator": "google3/third_party/jetski/cli/render/render.userPromptSeparator",
     "applyCheckpointExperimentOverride": "google3/third_party/jetski/cortex/config/config.applyCheckpointExperimentOverride",
     "getConfigFromFeatureProvider": "google3/third_party/jetski/cortex/config/config.getConfigFromFeatureProvider[go.shape.*uint8]",
