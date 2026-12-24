@@ -13,6 +13,7 @@ import probe_agy
 import prompt_templates
 from agy_patch import doctor, ops
 from agy_patch.asm import PatchSite
+from agy_patch.registry import GroupSpec
 
 
 class MaintenanceTests(unittest.TestCase):
@@ -102,8 +103,15 @@ class MaintenanceTests(unittest.TestCase):
         stock = self.root / "stock"
         stock.write_bytes(b"stock-bytes")
         by_name = {spec.name: spec for spec in doctor.GROUP_SPECS}
-        spec_retirable = by_name["helium-gateway"]
         spec_required = by_name["auto-update"]
+        spec_retirable = GroupSpec(
+            name="retired-example",
+            required=(),
+            any_of=(),
+            needs=None,
+            resolve=lambda *args: (),
+            retirable=True,
+        )
         self.assertTrue(spec_retirable.retirable)
         self.assertFalse(spec_required.retirable)
         for spec, expected_rc in ((spec_retirable, 0), (spec_required, 2)):

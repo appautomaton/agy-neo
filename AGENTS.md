@@ -8,9 +8,11 @@ python3 probe_agy.py doctor -v
 ```
 
 The doctor compares the installed bytes against sites resolved from the matching clean
-backup. It also verifies signatures and checks the wrapper, status line and title script.
+backup. It also verifies signatures and checks the wrapper and status line script.
 The group names and links to `agy_patch/registry.py` are the entry points. The labels in
 `patch_agy.py --status -v` are display categories and can span several groups.
+Resolvers target only the current `agy` release without backward-compatibility branches
+(older releases live in Git history).
 
 ## Find the relevant code
 

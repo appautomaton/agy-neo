@@ -32,24 +32,11 @@ def _checkpoint_override_sites(
 ) -> tuple[PatchSite, ...]:
     """Site #7b. Keep the configured threshold when Cortex merges an experiment into the defaults."""
     caller = funcs["applyFeatureProviderCheckpointOverrideConfig"]
-    helper = funcs.get("applyCheckpointExperimentOverride")
-    if helper is None:
-        off = find_unique_anchor(
-            data, caller, bytes.fromhex("e10b48a9e48f43a9"), "Site 7b (inline checkpoint experiment)"
-        ) + 4
-        return (PatchSite(
-            "context-window", "config.applyFeatureProviderCheckpointOverrideConfig -> zero expCp.MaxTokenLimit",
-            VM_BASE + off, off, None,  # variable bl errorreport.ReportError, checked in site_state
-            bytes.fromhex("c00000b41f0c00b9" + "1f2003d5" * 4),
-        ),)
+    helper = funcs["applyCheckpointExperimentOverride"]
 
-    # v1.5.30 shares the merge with context reporting. The error path now returns the
-    # default config directly. Intercept only the successful handoff to MergeConfigsDedup.
+    # Intercept only the successful handoff to MergeConfigsDedup; the error path returns defaults directly.
     if len(_calls_to(data, caller, helper[0])) != 1:
         raise RuntimeError("Site 7b: expected one call to applyCheckpointExperimentOverride")
-    for symbol in ("getConfigFromFeatureProvider", "mergeConfigsDedup", "checkpointMaxTokenLimit"):
-        if symbol not in funcs:
-            raise RuntimeError(f"Site 7b: missing {symbol}")
     fetch = _calls_to(data, helper, funcs["getConfigFromFeatureProvider"][0])
     merge = _calls_to(data, helper, funcs["mergeConfigsDedup"][0])
     if len(fetch) != 1 or len(merge) != 1:
@@ -314,8 +301,7 @@ def _resolve_auto_update_sites(
 
     `main.handleUpdateCommand` (`agy update`) calls `updater.runUpdateShared` directly; background
     auto-updates enter `updater.triggerUpdateShared` with `force=false` (w0=0), where upstream checks
-    `env.IsOnOrDefault("AGY_CLI_DISABLE_AUTO_UPDATE", false)` (v1.6.2+) or
-    `os.Getenv("AGY_CLI_DISABLE_AUTO_UPDATE") == "true"` (<= v1.6.1) and jumps to its disabled exit.
+    `env.IsOnOrDefault("AGY_CLI_DISABLE_AUTO_UPDATE", false)` and jumps to its disabled exit.
     Branching unconditionally to that disabled exit at the `!force` entry prevents background updates
     from silently overwriting the patched binary without requiring any shell env var.
     """
@@ -324,24 +310,13 @@ def _resolve_auto_update_sites(
     env_name = b"AGY_CLI_DISABLE_AUTO_UPDATE"
     mov_len = 0xD2800001 | (len(env_name) << 5)  # mov x1, #27
 
-    env_calls = _calls_to(data, (tu_start, tu_end), funcs["envIsOnOrDefault"][0]) if "envIsOnOrDefault" in funcs else []
-    if len(env_calls) == 1:
-        ge_call = env_calls[0]
-        patch_off = ge_call - 16
-        if word(ge_call - 8) != mov_len or word(ge_call - 4) != 0xAA1F03E2:  # mov x1, #27; mov x2, xzr
-            raise RuntimeError("updater.triggerUpdateShared: expected `mov x1, #27; mov x2, xzr` before env.IsOnOrDefault")
-    elif not env_calls and "osGetenv" in funcs:
-        calls = _calls_to(data, (tu_start, tu_end), funcs["osGetenv"][0])
-        if len(calls) != 1:
-            raise RuntimeError(f"updater.triggerUpdateShared: expected 1 os.Getenv call, found {len(calls)}")
-        ge_call = calls[0]
-        patch_off = ge_call - 12
-        if word(ge_call - 4) != mov_len:  # mov x1, #27
-            raise RuntimeError("updater.triggerUpdateShared: expected `mov x1, #27` before os.Getenv")
-    else:
-        raise RuntimeError(
-            f"updater.triggerUpdateShared: expected 1 env.IsOnOrDefault or os.Getenv call, found {len(env_calls)} env.IsOnOrDefault"
-        )
+    env_calls = _calls_to(data, (tu_start, tu_end), funcs["envIsOnOrDefault"][0])
+    if len(env_calls) != 1:
+        raise RuntimeError(f"updater.triggerUpdateShared: expected 1 env.IsOnOrDefault call, found {len(env_calls)}")
+    ge_call = env_calls[0]
+    patch_off = ge_call - 16
+    if word(ge_call - 8) != mov_len or word(ge_call - 4) != 0xAA1F03E2:  # mov x1, #27; mov x2, xzr
+        raise RuntimeError("updater.triggerUpdateShared: expected `mov x1, #27; mov x2, xzr` before env.IsOnOrDefault")
     if (word(patch_off - 12) & 0xFFF8001F) != 0x36000000 or branch_target(word(patch_off - 12), patch_off - 12) != patch_off:
         raise RuntimeError("updater.triggerUpdateShared: expected `tbz w0, #0, env_check` before AGY_CLI_DISABLE_AUTO_UPDATE")
     exits = [
@@ -431,7 +406,7 @@ def _resolve_monitor_sites(data: bytes | bytearray, funcs: dict[str, tuple[int, 
     `agent_monitoring.isMonitorEnabled`; returning false at entry (`mov x0, xzr; ret`) disables
     both embedded and remote Mendel monitors cleanly with zero stack usage.
     """
-    fn_start = funcs["isMonitorEnabledCore"][0] if "isMonitorEnabledCore" in funcs else funcs["isMonitorEnabled"][0]
+    fn_start = funcs["isMonitorEnabledCore"][0]
     answer_no = bytes.fromhex("e0031faac0035fd6")  # mov x0, xzr; ret
     head = bytes(data[fn_start : fn_start + 8])
     if head != answer_no and head[:4] != bytes.fromhex("900b40f9"):  # ldr x16, [x28, #0x10]
@@ -451,17 +426,13 @@ def _resolve_monitor_sites(data: bytes | bytearray, funcs: dict[str, tuple[int, 
 def _resolve_work_efficiently_sites(
     data: bytes | bytearray, funcs: dict[str, tuple[int, int]]
 ) -> tuple[PatchSite, ...]:
-    """Suppress `<work_efficiently>` prompt section and single-tool-turn reminder hook in all auth modes.
+    """Suppress `<work_efficiently>` prompt section in all auth modes and verify the deprecated reminder hook stays empty.
 
     1. `mixins.(*WorkEfficientlySection).ShouldInclude` returns `false` (`mov x0, xzr; ret`),
        so the 949-char Go-generated `<work_efficiently>` section is never injected even when OAuth
        Mendel flags or `AGY_CLI_WORK_EFFICIENTLY` enable it.
-    2. `prehooks.newWorkEfficientlyReminderHook.func1` has Go ABI signature
-       `func(context.Context, *core.InvocationContext) (*core.InvocationHookResult, error)`,
-       returning `(x0, x1, x2)`. `core.runInvocationHooks` explicitly checks `cbz x0` (nil result)
-       and `cbnz x1` (non-nil error), matching sibling `newMessageDeliveryHook.func1`. Zeroing all
-       three return registers (`x0`, `x1`, `x2`) and returning at entry (`16B`) is a zero-allocation
-       leaf with no stack frame or call sites (§5.5).
+    2. `work_efficiently_reminder` is wired to `prehooks.deprecatedEmptyHook.func1`; verify both
+       its registration in `prehooks.init` and its empty `(nil, nil)` return so a revival fails loudly.
     """
     word = lambda o: struct.unpack_from("<I", data, o)[0]
 
@@ -485,66 +456,35 @@ def _resolve_work_efficiently_sites(
         patched=si_patched,
     )
 
-    if "workEfficientlyReminderHook" not in funcs:
-        # v1.6.2+ deprecated `work_efficiently_reminder` and wired it to `prehooks.deprecatedEmptyHook.func1`.
-        # Verify both the registration target and the empty `(nil, nil)` return so a future rename fails loudly.
-        init_bounds = funcs["prehooksInit"]
-        dep_bounds = funcs["prehooksDeprecatedEmptyHook"]
-        hook_name = b"work_efficiently_reminder"
-        dep_va = VM_BASE + dep_bounds[0]
-        bound = [
-            o
-            for o in range(init_bounds[0], init_bounds[1] - 28, 4)
-            if _adrp_add_at(data, o, 3) == dep_va
-            and (nva := _adrp_add_at(data, o + 8, 4)) is not None
-            and 0 <= nva - VM_BASE <= len(data) - len(hook_name)
-            and bytes(data[nva - VM_BASE : nva - VM_BASE + len(hook_name)]) == hook_name
-            and word(o + 16) == 0xA9001003  # stp x3, x4, [x0]
-            and word(o + 20) == (0xD2800003 | (len(hook_name) << 5))  # mov x3, #25
-            and word(o + 24) == 0xF9000803  # str x3, [x0, #0x10]
-        ]
-        nil_ret = bytes.fromhex("e0031faae1031faae2031faa")  # mov x0,xzr; mov x1,xzr; mov x2,xzr
-        dep_rets = [o for o in range(dep_bounds[0], dep_bounds[1], 4) if word(o) == 0xD65F03C0]
-        dep_ret_ok = bool(dep_rets) and all(
-            o >= dep_bounds[0] + 20
-            and bytes(data[o - 20 : o - 8]) == nil_ret
-            and word(o - 8) == 0xF85F83FD  # ldur x29, [sp, #-8]
-            and (word(o - 4) & 0xFFE00FFF) == 0xF84007FE  # ldr x30, [sp], #frame
-            for o in dep_rets
-        )
-        if len(bound) != 1 or not dep_ret_ok:
-            raise RuntimeError(
-                f"work-efficiently: workEfficientlyReminderHook missing and deprecatedEmptyHook verification failed "
-                f"(bound={len(bound)}, ret_ok={dep_ret_ok})"
-            )
-        return (si_site,)
-
-    hk_start, hk_end = funcs["workEfficientlyReminderHook"]
-    if hk_end - hk_start < 16:
-        raise RuntimeError("newWorkEfficientlyReminderHook.func1 is smaller than 16 bytes")
-    hk_patched = bytes.fromhex("e0031faae1031faae2031faac0035fd6")  # mov x0,xzr; mov x1,xzr; mov x2,xzr; ret
-    hk_head = bytes(data[hk_start : hk_start + 16])
-    if hk_head != hk_patched:
-        if (
-            hk_head[:8] != bytes.fromhex("900b40f9ff6330eb")  # ldr x16, [x28, #0x10]; cmp sp, x16
-            or (word(hk_start + 8) & 0xFF00001F) != 0x54000009  # b.ls morestack
-            or (word(hk_start + 12) & 0xFFE00FFF) != 0xF8000FFE  # str x30, [sp, #-frame]!
-        ):
-            raise RuntimeError(
-                f"newWorkEfficientlyReminderHook.func1 unexpected prologue: {hk_head.hex()}"
-            )
-
-    return (
-        si_site,
-        PatchSite(
-            domain="work-efficiently",
-            name="prehooks.newWorkEfficientlyReminderHook.func1 -> return (nil, nil) at entry (suppress single-tool reminders)",
-            va=VM_BASE + hk_start,
-            offset=hk_start,
-            original=_recoverable(data, hk_start, hk_patched),
-            patched=hk_patched,
-        ),
+    init_bounds = funcs["prehooksInit"]
+    dep_bounds = funcs["prehooksDeprecatedEmptyHook"]
+    hook_name = b"work_efficiently_reminder"
+    dep_va = VM_BASE + dep_bounds[0]
+    bound = [
+        o
+        for o in range(init_bounds[0], init_bounds[1] - 28, 4)
+        if _adrp_add_at(data, o, 3) == dep_va
+        and (nva := _adrp_add_at(data, o + 8, 4)) is not None
+        and 0 <= nva - VM_BASE <= len(data) - len(hook_name)
+        and bytes(data[nva - VM_BASE : nva - VM_BASE + len(hook_name)]) == hook_name
+        and word(o + 16) == 0xA9001003  # stp x3, x4, [x0]
+        and word(o + 20) == (0xD2800003 | (len(hook_name) << 5))  # mov x3, #25
+        and word(o + 24) == 0xF9000803  # str x3, [x0, #0x10]
+    ]
+    nil_ret = bytes.fromhex("e0031faae1031faae2031faa")  # mov x0,xzr; mov x1,xzr; mov x2,xzr
+    dep_rets = [o for o in range(dep_bounds[0], dep_bounds[1], 4) if word(o) == 0xD65F03C0]
+    dep_ret_ok = bool(dep_rets) and all(
+        o >= dep_bounds[0] + 20
+        and bytes(data[o - 20 : o - 8]) == nil_ret
+        and word(o - 8) == 0xF85F83FD  # ldur x29, [sp, #-8]
+        and (word(o - 4) & 0xFFE00FFF) == 0xF84007FE  # ldr x30, [sp], #frame
+        for o in dep_rets
     )
+    if len(bound) != 1 or not dep_ret_ok:
+        raise RuntimeError(
+            f"work-efficiently: deprecatedEmptyHook verification failed (bound={len(bound)}, ret_ok={dep_ret_ok})"
+        )
+    return (si_site,)
 
 
 def _resolve_subagent_model_sites(
@@ -563,11 +503,7 @@ def _resolve_subagent_model_sites(
     word = lambda o: struct.unpack_from("<I", data, o)[0]
     pm = funcs["populatePlatformModels"]
     map_fn = funcs["mapaccess2Faststr"][0]
-    sub_fn = (
-        funcs["subagentModelsFromAvailableLower"][0]
-        if "subagentModelsFromAvailableLower" in funcs
-        else funcs["subagentModelsFromAvailable"][0]
-    )
+    sub_fn = funcs["subagentModelsFromAvailableLower"][0]
     flag = b"enable-subagent-dropdown-models"
 
     flag_calls: list[int] = []
@@ -594,20 +530,10 @@ def _resolve_subagent_model_sites(
             f"populatePlatformModels: expected 2 subagentModelsFromAvailableModels calls after flag lookup, found {len(sub_calls)}"
         )
 
-    if _sp_slot(word(sub_calls[0] - 4), 0xF94003E0) is not None and _sp_slot(word(sub_calls[0] - 4), 0xF94003E0)[0] == 0:
-        # <= v1.5.26: `ldr x0, [sp, #resp]; bl SubagentModelsFromAvailableModels; b merge`
-        true_target = sub_calls[0] - 4
-        v28_filter = False
-    elif (
-        _adrp_add_at(data, sub_calls[0] - 8, 1) is not None
-        and (resp_load := _sp_slot(word(sub_calls[0] - 12), 0xF94003E0)) is not None
-        and resp_load[0] == 0
-    ):
-        # v1.5.28+: `ldr x0, [sp, #resp]; adrp+add x1, filterFn; bl subagentModelsFromAvailableModels; b merge`
-        true_target = sub_calls[0] - 12
-        v28_filter = True
-    else:
+    resp_load = _sp_slot(word(sub_calls[0] - 12), 0xF94003E0)
+    if _adrp_add_at(data, sub_calls[0] - 8, 1) is None or resp_load is None or resp_load[0] != 0:
         raise RuntimeError("populatePlatformModels: true branch no longer loads `*FetchAvailableModelsResponse` into x0")
+    true_target = sub_calls[0] - 12
     if word(sub_calls[0] + 4) >> 26 != 0x05:  # b merge
         raise RuntimeError("populatePlatformModels: true branch no longer jumps to merge after call")
     false_target = sub_calls[0] + 8
@@ -615,22 +541,16 @@ def _resolve_subagent_model_sites(
     gate_patched = encode_b(VM_BASE + gate_off, VM_BASE + true_target)
     w_gate = word(gate_off)
     if bytes(data[gate_off : gate_off + 4]) != gate_patched:
-        if v28_filter:
-            # Stock `tbz w1, #0, set_zero` -> `mov x2, xzr; tbz w2, #0, false_target` right before `true_target`.
-            set_zero = true_target - 8
-            if (
-                (w_gate & 0xFFF8001F) != 0x36000001
-                or branch_target(w_gate, gate_off) != set_zero
-                or word(set_zero) != 0xAA1F03E2
-                or (word(set_zero + 4) & 0xFFF8001F) != 0x36000002
-                or branch_target(word(set_zero + 4), set_zero + 4) != false_target
-            ):
-                raise RuntimeError(
-                    f"populatePlatformModels: unexpected v1.5.28 dropdown gate around {hex(VM_BASE + gate_off)} ({hex(w_gate)})"
-                )
-        elif (w_gate & 0xFFF8001F) != 0x36000001 or branch_target(w_gate, gate_off) != false_target:
+        set_zero = true_target - 8
+        if (
+            (w_gate & 0xFFF8001F) != 0x36000001
+            or branch_target(w_gate, gate_off) != set_zero
+            or word(set_zero) != 0xAA1F03E2
+            or (word(set_zero + 4) & 0xFFF8001F) != 0x36000002
+            or branch_target(word(set_zero + 4), set_zero + 4) != false_target
+        ):
             raise RuntimeError(
-                f"populatePlatformModels: expected `tbz w1, #0, {hex(VM_BASE + false_target)}` at {hex(VM_BASE + gate_off)}, got {hex(w_gate)}"
+                f"populatePlatformModels: unexpected dropdown gate around {hex(VM_BASE + gate_off)} ({hex(w_gate)})"
             )
 
     return (

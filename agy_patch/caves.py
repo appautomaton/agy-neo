@@ -22,8 +22,7 @@ CODE_THEME_LEAF_ROOM = 0xE0  # bytes Site #58b's adaptive light/dark code-theme 
 AUTO_COMPACT_LEAF_ROOM = 0xB0  # bytes Site #7e's auto-compact + TUI preset override leaves take before Site #58b's
 CTX_UI_LEAF_ROOM = 0x1A0     # bytes interactive TUI context-window selector leaves take before Site #7e's
 
-HELIUM_DATA_ROOM = 0xB0      # bytes helium-gateway read-only strings reserve at the end of halloween.paint
-CTX_UI_DATA_ROOM = 0xE0      # bytes TUI context-window selector read-only strings reserve before helium-gateway
+CTX_UI_DATA_ROOM = 0xE0      # bytes TUI context-window selector read-only strings reserve at the end of halloween.paint
 
 FUNC_FLAG_OFFSET = 0x29      # offset of `flag` uint8 inside Go 1.20+ runtime._func
 FUNC_FLAG_TOP_FRAME = 0x01   # internal/abi.FuncFlagTopFrame (bit 0): terminates stack unwinding
@@ -92,19 +91,10 @@ def _ctx_ui_leaf_base(funcs: dict[str, tuple[int, int]]) -> int:
     return base
 
 
-def _helium_data_base(funcs: dict[str, tuple[int, int]]) -> int:
-    """File offset of helium-gateway read-only strings at the tail of dead `halloween.paint`."""
-    start, end = funcs["halloweenPaint"]
-    base = (end - HELIUM_DATA_ROOM) & ~0x7
-    if base < start:
-        raise RuntimeError("halloween.paint has no room for helium-gateway strings")
-    return base
-
-
 def _ctx_ui_data_base(funcs: dict[str, tuple[int, int]]) -> int:
-    """File offset of TUI context-window selector strings before helium-gateway in `halloween.paint`."""
-    start, _ = funcs["halloweenPaint"]
-    base = (_helium_data_base(funcs) - CTX_UI_DATA_ROOM) & ~0x7
+    """File offset of TUI context-window selector strings at the tail of dead `halloween.paint`."""
+    start, end = funcs["halloweenPaint"]
+    base = (end - CTX_UI_DATA_ROOM) & ~0x7
     if base < start:
         raise RuntimeError("halloween.paint has no room for context-window selector strings")
     return base

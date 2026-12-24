@@ -1,8 +1,7 @@
 # agy v1.6.4 upgrade notes
 
-The macOS arm64 build resolves **176 sites in 23 groups** (`helium-gateway` retired at 0 sites,
-162 code shapes recorded in [site_shapes.json](../../site_shapes.json), including 14 new shapes for
-the `KeepAliveSession` refactor). The stock binary is 315,470,000 bytes and has SHA-256
+The macOS arm64 build resolves **176 sites in 22 groups** (162 code shapes recorded in
+[site_shapes.json](../../site_shapes.json)). The stock binary is 315,470,000 bytes and has SHA-256
 `13582618a5470511c1fdecfb77f725757076785defb807e6803a06413e43f926`.
 
 ## Changes since v1.6.2
@@ -29,8 +28,8 @@ the `KeepAliveSession` refactor). The stock binary is 315,470,000 bytes and has 
   `agy_patch/symbols.py`, `agy_patch/registry.py`).** Upstream refactored the singleton
   `modelapiccpa.(*keepAlives)` map into per-conversation `(*KeepAliveSession)` instances wrapped
   via `language_server.newConversationKeepAliveWrapper` (`startRequest`, `scheduleNextPingLocked`,
-  `ping`, `stopLocked`). The legacy `(*keepAlives).*` symbols move to `OPTIONAL_SYMBOLS` paired
-  with `(*KeepAliveSession).*` via `any_of` so existing v1.6.2 installs stay compatible.
+  `ping`, `stopLocked`). The legacy `(*keepAlives).*` path and pre-v1.6.4 compatibility branches
+  were removed so resolvers target only v1.6.4.
   - `modelapiccpa.(*Client).Generate` routes nil `FeatureProvider` (local gateway sessions) into
     the `KeepAliveSession` check and `keepAlivePings`, guarding both post-call `fp.GetBool`
     queries (`claude-keepalive-stop-on-close` and `split-claude-system-prompt`) with 16-byte leaf
@@ -47,7 +46,8 @@ the `KeepAliveSession` refactor). The stock binary is 315,470,000 bytes and has 
   transcript reply-merging fix changed `store.findLastToolGroupAbsIdx` to reload the
   `CortexStep.Step` interface (`ldp x1, x13, [x12, #0x58]; cmp x1, x16`) after the
   `verbosity == "high"` check instead of loading directly from an asserted pointer. The resolver
-  now accepts both shapes while rejecting the second `high` check's zero-offset struct copy.
+  matches that reloaded interface check while rejecting the second `high` check's zero-offset
+  struct copy.
 - **Prompt.** All 16 embedded templates are byte-identical to v1.6.2, so all five overrides carry
   over unchanged in `templates/v1.6.4/`. In the rendered stock prompt, only the built-in
   `antigravity-guide` skill description changed (+19 characters adding `"Helium"` and `"Argon"`),
@@ -60,8 +60,7 @@ the `KeepAliveSession` refactor). The stock binary is 315,470,000 bytes and has 
 
 - `python3 -m unittest discover -s tests -v`: passed (including v1.6.4 status-line windows and
   real `model.id` payloads).
-- `python3 probe_agy.py doctor --stock <v1.6.4> -v`: 176 sites (5 prompt), 162 code shapes,
-  23/23 groups (`helium-gateway` retired). Existing v1.6.2 installs remain compatible.
+- `python3 probe_agy.py doctor -v`: 176 sites (5 prompt), 162 code shapes, 22/22 groups.
 - `python3 probe_agy.py rehearse --stock <v1.6.4>`: all 15 picker IDs sent matching wire
   requests on stock and patched v1.6.4. Seven of eight TUI screens matched patched v1.6.2
   identically, with the remaining screen differing only by the random turn verb. The live probe

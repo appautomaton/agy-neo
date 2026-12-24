@@ -19,7 +19,6 @@ from agy_patch.caves import (
     FUNC_FLAG_CAVE,
     FUNC_FLAG_OFFSET,
     GAP_LEAF_ROOM,
-    HELIUM_DATA_ROOM,
     LIGHT_LEAF_ROOM,
     _auto_compact_leaf_base,
     _code_theme_leaf_base,
@@ -27,7 +26,6 @@ from agy_patch.caves import (
     _ctx_ui_leaf_base,
     _elapsed_base,
     _gap_leaf_base,
-    _helium_data_base,
     _light_detour_base,
     _pclntab_func_flag_offset,
 )
@@ -145,7 +143,6 @@ class CaveAndPclntabTests(unittest.TestCase):
 
         data_slots = [
             (_ctx_ui_data_base(funcs), CTX_UI_DATA_ROOM),
-            (_helium_data_base(funcs), HELIUM_DATA_ROOM),
         ]
         prev_data = funcs["halloweenPaint"][0]
         for base, size in data_slots:

@@ -24,7 +24,6 @@ def _installation_checks() -> list[str]:
     for source, target in (
         (paths.HUB_WRAPPER_SOURCE, paths.WRAPPER_TARGET),
         (paths.STATUSLINE_SOURCE, paths.STATUSLINE_TARGET),
-        (paths.TITLE_SOURCE, paths.TITLE_TARGET),
     ):
         if not target.is_file() or target.read_bytes() != source.read_bytes() or not os.access(target, os.X_OK):
             problems.append(f"{target} missing, changed or not executable")
@@ -38,7 +37,7 @@ def _installation_checks() -> list[str]:
     ttl = os.environ.get("AGY_CACHE_TTL") or policy.get("CACHE_TTL", "5m")
     print(f"Policy     auto-compact={window or 'off'}  max touches={touches}  displayed TTL={ttl}")
     if not problems:
-        print("Scripts    wrapper, status line and title match the checkout")
+        print("Scripts    wrapper and status line match the checkout")
     return problems
 
 

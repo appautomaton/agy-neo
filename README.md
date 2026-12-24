@@ -27,7 +27,7 @@ python3 patch_agy.py --apply
 python3 probe_agy.py doctor
 ```
 
-For this release, look for **176 sites** and **23/23 groups** (`helium-gateway` auto-retires because `1.6.2+` ships Gemini Helium natively for gateway sessions). Start `agy` and enter `/context` to check or adjust the active limit. You can then [enable the status line](#status-line).
+For this release, look for **176 sites** and **22/22 groups**. Start `agy` and enter `/context` to check or adjust the active limit. You can then [enable the status line](#status-line).
 
 <details>
 <summary>Which files does the installer change?</summary>
@@ -36,7 +36,7 @@ For this release, look for **176 sites** and **23/23 groups** (`helium-gateway` 
 | --- | --- |
 | `~/.local/bin/agy` | A [launcher](./hub-wrapper.sh) that reads your preferences and starts `agy-bin`. |
 | `~/.local/bin/agy-bin` | The patched executable. The installer keeps the original beside it as `agy-bin.v1.6.4.orig`. |
-| `~/.gemini/antigravity-cli/` | The status line, terminal title script and [agy-neo.conf](./agy-neo.conf). Reapplying preserves your existing preferences. |
+| `~/.gemini/antigravity-cli/` | The status line script and [agy-neo.conf](./agy-neo.conf). Reapplying preserves your existing preferences. |
 | `~/.gemini/config/` | Two [media skills](#images-and-audio) and an audio hook. The installer merges the hook into `hooks.json`. |
 
 Keep the `.orig` file. The patcher uses it for every rebuild and restore. To try the patch on a separate copy, use `python3 patch_agy.py --apply --binary /path/to/copy`. This leaves the installed scripts and settings alone.
@@ -69,18 +69,13 @@ To disable refreshes permanently, set `CACHE_KEEPALIVE=off` in `~/.gemini/antigr
 
 ## Status line
 
-Merge the entries you want into `~/.gemini/antigravity-cli/settings.json`. The `title` entry controls the terminal window title and is optional. Use a Nerd Font if the icons appear as squares.
+Merge the `statusLine` entry into `~/.gemini/antigravity-cli/settings.json`. Use a Nerd Font if the icons appear as squares. For window titles, use agy's native `terminalTitle` setting (or `/settings`).
 
 ```json
 {
   "statusLine": {
     "type": "command",
     "command": "~/.gemini/antigravity-cli/statusline.sh",
-    "enabled": true
-  },
-  "title": {
-    "type": "command",
-    "command": "~/.gemini/antigravity-cli/title.sh",
     "enabled": true
   }
 }
@@ -131,7 +126,7 @@ The patch also suppresses the Go-generated `<work_efficiently>` prompt section. 
 
 The [visual inspection skill](./skills/visual-inspect/SKILL.md) and [audio inspection skill](./skills/audio-inspect/SKILL.md) send media reviews to separate subagents so large attachments stay out of the main conversation.
 
-The [audio hook](./hooks/scripts/audio_read_guard.sh) blocks direct reads of large files, including WAV and FLAC files over 500 KiB and MP3 files over 10 MiB. It suggests an `ffmpeg` command that creates a smaller copy. For browser screenshots, the [MCP example](./mcp_config.example.json) uses WebP and limits width to 1,536 pixels.
+The [audio hook](./hooks/scripts/audio_read_guard.sh) blocks direct reads of large files, including WAV and FLAC files over 2 MiB and MP3 files over 10 MiB. It suggests an `ffmpeg` command that creates a smaller copy. For browser screenshots, the [MCP example](./mcp_config.example.json) uses WebP and limits width to 1,536 pixels.
 
 ## Revert the binary
 
