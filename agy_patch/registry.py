@@ -263,12 +263,28 @@ GROUP_SPECS: tuple[GroupSpec, ...] = (
     GroupSpec(
         name="cache-keepalive",
         required=(
-            "setToolResultRoleToUser", "ccpaGenerate", "keepAlivePings", "keepAlivesBeforeRequest",
+            "setToolResultRoleToUser", "ccpaGenerate", "keepAlivePings",
             "trimLastBlock", "halloweenInit", "lipglossColor", "RequestBackgroundColor", "osGetenv",
-            "scheduleNextPingLocked", "mapdeleteFaststr", "keepAlivesPing", "keepAlivesStopLocked",
-            "BuildStatusLineData", "buildResponseFromAdminModelList",
+            "mapdeleteFaststr", "BuildStatusLineData", "buildResponseFromAdminModelList",
         ),
-        any_of=((("buildGatewayHTTPRequest",), ("StreamGenerateContentFromGateway", "GenerateContentFromGateway")),),
+        any_of=(
+            (("buildGatewayHTTPRequest",), ("StreamGenerateContentFromGateway", "GenerateContentFromGateway")),
+            (
+                (
+                    "keepAliveSessionStartRequest",
+                    "keepAliveSessionScheduleNextPingLocked",
+                    "keepAliveSessionPing",
+                    "keepAliveSessionStopLocked",
+                    "keepAliveTrajectoryID",
+                ),
+                (
+                    "keepAlivesBeforeRequest",
+                    "scheduleNextPingLocked",
+                    "keepAlivesPing",
+                    "keepAlivesStopLocked",
+                ),
+            ),
+        ),
         needs=None,
         resolve=lambda data, funcs, out, ver, strict: _resolve_keepalive_sites(data, funcs),
     ),

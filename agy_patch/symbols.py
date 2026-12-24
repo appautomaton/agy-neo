@@ -100,11 +100,7 @@ TARGET_SYMBOLS: dict[str, str] = {
     "setToolResultRoleToUser": "google3/third_party/jetski/language_server/code_assist_client/codeassistclient.setToolResultRoleToUser",
     "ccpaGenerate": "google3/third_party/jetski/language_server/modelapiccpa/modelapiccpa.(*Client).Generate",
     "keepAlivePings": "google3/third_party/jetski/language_server/modelapiccpa/modelapiccpa.keepAlivePings",
-    "keepAlivesBeforeRequest": "google3/third_party/jetski/language_server/modelapiccpa/modelapiccpa.(*keepAlives).beforeRequest",
     "trimLastBlock": "google3/third_party/jetski/language_server/modelapiccpa/modelapiccpa.trimLastBlock",
-    "scheduleNextPingLocked": "google3/third_party/jetski/language_server/modelapiccpa/modelapiccpa.(*keepAlives).scheduleNextPingLocked",
-    "keepAlivesPing": "google3/third_party/jetski/language_server/modelapiccpa/modelapiccpa.(*keepAlives).ping",
-    "keepAlivesStopLocked": "google3/third_party/jetski/language_server/modelapiccpa/modelapiccpa.(*keepAlives).stopLocked",
     "buildResponseFromAdminModelList": "google3/third_party/jetski/gateway/gateway.buildResponseFromAdminModelList",
     "osGetenv": "os.Getenv",
     "mapdeleteFaststr": "runtime.mapdelete_faststr",
@@ -145,7 +141,16 @@ TARGET_SYMBOLS: dict[str, str] = {
 # - v1.5.30 moved the checkpoint experiment merge into a shared helper
 # - v1.5.32 extracted userPromptSeparator out of renderUserPrompt
 # - v1.6.2 switched triggerUpdateShared to env.IsOnOrDefault and deprecated work_efficiently_reminder
+# - v1.6.4 refactored (*keepAlives) into per-conversation (*KeepAliveSession)
 OPTIONAL_SYMBOLS: dict[str, str] = {
+    "keepAlivesBeforeRequest": "google3/third_party/jetski/language_server/modelapiccpa/modelapiccpa.(*keepAlives).beforeRequest",
+    "scheduleNextPingLocked": "google3/third_party/jetski/language_server/modelapiccpa/modelapiccpa.(*keepAlives).scheduleNextPingLocked",
+    "keepAlivesPing": "google3/third_party/jetski/language_server/modelapiccpa/modelapiccpa.(*keepAlives).ping",
+    "keepAlivesStopLocked": "google3/third_party/jetski/language_server/modelapiccpa/modelapiccpa.(*keepAlives).stopLocked",
+    "keepAliveSessionStartRequest": "google3/third_party/jetski/language_server/modelapiccpa/modelapiccpa.(*KeepAliveSession).startRequest",
+    "keepAliveSessionScheduleNextPingLocked": "google3/third_party/jetski/language_server/modelapiccpa/modelapiccpa.(*KeepAliveSession).scheduleNextPingLocked",
+    "keepAliveSessionPing": "google3/third_party/jetski/language_server/modelapiccpa/modelapiccpa.(*KeepAliveSession).ping",
+    "keepAliveSessionStopLocked": "google3/third_party/jetski/language_server/modelapiccpa/modelapiccpa.(*KeepAliveSession).stopLocked",
     "envIsOnOrDefault": "google3/third_party/jetski/cli/env/env.IsOnOrDefault",
     "workEfficientlyReminderHook": "google3/third_party/jetski/cortex/core/prehooks/prehooks.newWorkEfficientlyReminderHook.func1",
     "prehooksInit": "google3/third_party/jetski/cortex/core/prehooks/prehooks.init",

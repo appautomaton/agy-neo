@@ -305,13 +305,45 @@
   "00301e07eb8dfd89"
  ],
  "modelapiccpa.(*Client).Generate -> route nil FeatureProvider through keepAlivePings": [
-  "5098056eaa9c4f98"
+  "5098056eaa9c4f98",
+  "e76dddb3ecf510d2"
  ],
  "modelapiccpa.(*Client).Generate -> route nil featureProviderResolver through keepAlivePings": [
   "8a3d27cb723de7a9"
  ],
+ "modelapiccpa.(*Client).Generate -> skip claude-keepalive-stop-on-close when FeatureProvider is nil": [
+  "4d74bcfe13ad14ef"
+ ],
  "modelapiccpa.(*Client).Generate -> skip split-claude-system-prompt when FeatureProvider is nil": [
-  "40a7e8c4016b1405"
+  "40a7e8c4016b1405",
+  "4d74bcfe13ad14ef"
+ ],
+ "modelapiccpa.(*KeepAliveSession).ping -> publish exhausted keepalive telemetry": [
+  "7db5b4a2d055855e"
+ ],
+ "modelapiccpa.(*KeepAliveSession).ping -> publish failed #1 keepalive telemetry": [
+  "7db5b4a2d055855e"
+ ],
+ "modelapiccpa.(*KeepAliveSession).ping -> publish failed #2 keepalive telemetry": [
+  "7db5b4a2d055855e"
+ ],
+ "modelapiccpa.(*KeepAliveSession).ping -> publish failed #3 keepalive telemetry": [
+  "7db5b4a2d055855e"
+ ],
+ "modelapiccpa.(*KeepAliveSession).scheduleNextPingLocked -> publish live keepalive telemetry": [
+  "7db5b4a2d055855e"
+ ],
+ "modelapiccpa.(*KeepAliveSession).startRequest -> jump to custom-gateway model keepalive guard": [
+  "4d74bcfe13ad14ef"
+ ],
+ "modelapiccpa.(*KeepAliveSession).startRequest -> skip trimLastBlock to preserve full prompt prefix": [
+  "c9ecc984c52e940d"
+ ],
+ "modelapiccpa.(*KeepAliveSession).stopLocked -> clear keepalive telemetry on stop": [
+  "7db5b4a2d055855e"
+ ],
+ "modelapiccpa.(*KeepAliveSession).stopLocked -> clear stale keepalive telemetry on miss exit": [
+  "7db5b4a2d055855e"
  ],
  "modelapiccpa.(*keepAlives).beforeRequest -> jump to custom-gateway model keepalive guard": [
   "28e1ce8150337118",
@@ -357,13 +389,15 @@
   "87b3e811b03d5ed7"
  ],
  "modelapiccpa.keepAliveTrajectoryID -> skip keepalive on all subagents (parent_cascade_id set)": [
-  "698b5cb1b7d44800"
+  "698b5cb1b7d44800",
+  "8c231a57ad352848"
  ],
  "modelapiccpa.trimLastBlock -> keepalive telemetry helpers and CacheKeepalive abi.Name": [
   "55d019ab133d8f8b",
   "af58226f8191d040",
   "9ac6dd48a28a130a",
-  "59bdbd3fec47111f"
+  "59bdbd3fec47111f",
+  "b461c5f89bdb6cbd"
  ],
  "prehooks.newWorkEfficientlyReminderHook.func1 -> return (nil, nil) at entry (suppress single-tool reminders)": [
   "de8151f0e331e787"

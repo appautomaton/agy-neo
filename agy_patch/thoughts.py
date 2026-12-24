@@ -258,8 +258,19 @@ def _resolve_thought_grouping_sites(data: bytes | bytearray, funcs: dict[str, tu
         raise RuntimeError("canUpgradeTrailingThoughtToToolGroup no longer opens with its stack check")
 
     fl = funcs["findLastToolGroup"]
-    high = [o for o, w in _words(data, (fl[0], fl[1] - 0x1C))
-            if word(o + 0x1C) & 0xFFFFFC00 == 0xF9400000
+    # v<=1.6.2 loads the already-asserted `*PlannerResponse` via `ldr xR, [xM]`;
+    # v1.6.4+ reloads the `CortexStep.Step` interface via `ldp xR, xS, [xStep, #off]; cmp xR, xType`.
+    # The second `high` check in the same function copies an item struct starting at offset 0 (`ldp ..., [xM]`).
+    is_planner_thought_load = lambda w1c, w20: (
+        (w1c & 0xFFFFFC00) == 0xF9400000
+        or (
+            (w1c & 0xFFC00000) == 0xA9400000
+            and ((w1c >> 15) & 0x7F) != 0
+            and (w20 & 0xFFE0FC1F) == 0xEB00001F
+        )
+    )
+    high = [o for o, w in _words(data, (fl[0], fl[1] - 0x20))
+            if is_planner_thought_load(word(o + 0x1C), word(o + 0x20))
             and word(o + 0x08) & 0xFFFFFFE0 == 0xB94000C0
             and word(o + 0x0C) & 0xFFFFFFE0 == 0xD28D2D00
             and word(o + 0x10) & 0xFFFFFFE0 == 0xF2AD0CE0

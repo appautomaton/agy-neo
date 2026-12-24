@@ -272,7 +272,8 @@ class ShellTests(unittest.TestCase):
                                            ("1.5.31", 512000, "30%"), ("1.5.32", 512000, "30%"),
                                            ("1.6.0", 512000, "30%"), ("1.6.1", 256000, "60%"),
                                            ("1.6.1", 375000, "41%"), ("1.6.1", 700000, "22%"),
-                                           ("1.6.1", 838860, "18%"), ("1.6.2", 512000, "30%")):
+                                           ("1.6.1", 838860, "18%"), ("1.6.2", 512000, "30%"),
+                                           ("1.6.4", 512000, "30%")):
             payload = {"version": version, "context_window": {
                 "total_input_tokens": 12800, "context_window_size": 1048576,
                 "used_percentage": 12800 * 100 / ceiling,
@@ -282,22 +283,28 @@ class ShellTests(unittest.TestCase):
                                           text=True, env=self.env)
             self.assertIn(expected, re.sub(r"\x1b\[[0-9;]*m", "", out))
 
-        helium_payload = {
-            "version": "1.6.2",
-            "model": {"id": "gemini-helium-xhigh", "display_name": "Gemini Helium (XHigh)"},
-            "context_window": {
-                "total_input_tokens": 12800,
-                "context_window_size": 1048576,
-                "used_percentage": 12800 * 100 / 512000,
-                "current_usage": {"input_tokens": 12800, "cache_read_input_tokens": 0},
-            },
-        }
-        helium_out = re.sub(
-            r"\x1b\[[0-9;]*m",
-            "",
-            subprocess.check_output([ROOT / "statusline.sh"], input=json.dumps(helium_payload), text=True, env=self.env),
-        )
-        self.assertIn("He-xhigh", helium_out)
+        # v1.6.4 reports real model IDs in model.id and keeps labels in model.display_name.
+        for model_obj, expected_label in (
+            ({"id": "gemini-helium-xhigh", "display_name": "Gemini Helium (XHigh)", "effort": "xhigh"}, "He-xhigh"),
+            ({"id": "gemini-4-neon-xhigh", "display_name": "Gemini 4 Neon (XHigh)", "effort": "xhigh"}, "Ne-xhigh"),
+            ({"id": "gpt-6.3-astra(xhigh)", "display_name": "gpt-6.3-astra(xhigh)", "effort": "high"}, "6.3-astra-xhigh"),
+        ):
+            payload = {
+                "version": "1.6.4",
+                "model": model_obj,
+                "context_window": {
+                    "total_input_tokens": 12800,
+                    "context_window_size": 1048576,
+                    "used_percentage": 12800 * 100 / 512000,
+                    "current_usage": {"input_tokens": 12800, "cache_read_input_tokens": 0},
+                },
+            }
+            out = re.sub(
+                r"\x1b\[[0-9;]*m",
+                "",
+                subprocess.check_output([ROOT / "statusline.sh"], input=json.dumps(payload), text=True, env=self.env),
+            )
+            self.assertIn(expected_label, out)
 
     def test_acp_uses_a_base_model_and_separate_effort(self):
         self.assertEqual(normalize_model("gemini-4-neon-xhigh"), "gemini-4-neon")
