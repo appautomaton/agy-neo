@@ -1,8 +1,8 @@
 """Shared dead-Halloween executable leaf slots, pclntab runtime guards, and logo data-slot helpers.
 
 Starting in v1.5.31, `__TEXT` grew past 190 MiB so the `__TEXT` tail fill exceeded ARM64's +-128 MiB
-direct `b`/`bl` branch range from `__text` callers (`quick.Highlight` reached 128.07 MiB). All five
-pure-leaf detours (960B total) now share dead `halloween.renderLogoWith` (2,128B inside `__text`,
+direct `b`/`bl` branch range from `__text` callers (`quick.Highlight` reached 128.07 MiB). All six
+pure-leaf detours (1,488B reserved) now share dead `halloween.renderLogoWith` (2,128B inside `__text`,
 2-6 MiB from every caller), with `abi.FuncFlagAsm | abi.FuncFlagTopFrame` (0x05) set on its pclntab
 `_func.flag` so `runtime.isAsyncSafePoint` never async-preempts inside the cave and
 `runtime.(*unwinder).resolveInternal` stops `SIGPROF` stack unwinding cleanly without walking its
